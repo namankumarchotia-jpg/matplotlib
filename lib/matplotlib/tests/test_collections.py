@@ -1133,6 +1133,29 @@ def test_quadmesh_alpha_array(pcfunc):
     assert_array_equal(coll2.get_facecolors()[:, -1], alpha_flat)
 
 
+def test_quadmesh_rgb_alpha_array(pcfunc):
+    # A 2D alpha array with 3D RGB(A) data applies per cell, matching
+    # imshow (gh-32727).
+    rng = np.random.default_rng(0)
+    rgb = rng.random((6, 6, 3))
+    rgba = rng.random((6, 6, 4))
+    alpha_2d = np.linspace(0.2, 0.9, 36).reshape(6, 6)
+    fig, ax = plt.subplots()
+    # RGB: the 2D alpha becomes the facecolor alpha.
+    coll = getattr(ax, pcfunc)(rgb, alpha=alpha_2d)
+    fig.canvas.draw()
+    assert_array_equal(coll.get_facecolors()[:, :3], rgb.reshape(-1, 3))
+    assert_array_equal(coll.get_facecolors()[:, -1], alpha_2d.ravel())
+    # RGBA: the data's own alpha channel is kept, as with imshow.
+    coll = getattr(ax, pcfunc)(rgba, alpha=alpha_2d)
+    fig.canvas.draw()
+    assert_array_equal(coll.get_facecolors()[:, -1], rgba[..., 3].ravel())
+    # A wrongly shaped alpha still raises.
+    coll = getattr(ax, pcfunc)(rgb, alpha=np.zeros((5, 5)))
+    with pytest.raises(ValueError, match="^Data array shape"):
+        coll.update_scalarmappable()
+
+
 def test_alpha_validation(pcfunc):
     # Most of the relevant testing is in test_artist and test_colors.
     fig, ax = plt.subplots()
