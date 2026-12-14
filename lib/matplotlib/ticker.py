@@ -1896,15 +1896,23 @@ class FixedLocator(Locator):
             return self.locs
         step = max(int(np.ceil(len(self.locs) / self.nbins)), 1)
         ticks = self.locs[::step]
-        # Convert to float before taking absolute values so that the most
-        # negative value of a signed integer dtype does not overflow.
-        min_abs = np.abs(ticks, dtype=float).min()
+
+        def min_abs(values):
+            # Convert integers to float before taking absolute values so
+            # that the most negative value of a signed integer dtype does
+            # not overflow. Other dtypes (e.g. timedelta) keep the
+            # original behaviour.
+            if np.issubdtype(values.dtype, np.integer):
+                values = values.astype(float)
+            return np.abs(values).min()
+
+        min_abs_ticks = min_abs(ticks)
         for i in range(1, step):
             ticks1 = self.locs[i::step]
-            min_abs1 = np.abs(ticks1, dtype=float).min()
-            if min_abs1 < min_abs:
+            min_abs1 = min_abs(ticks1)
+            if min_abs1 < min_abs_ticks:
                 ticks = ticks1
-                min_abs = min_abs1
+                min_abs_ticks = min_abs1
         return self.raise_if_exceeds(ticks)
 
 
